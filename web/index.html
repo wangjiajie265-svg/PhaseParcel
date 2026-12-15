@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#e7e6e0" />
+    <title>PhaseParcel · 单声道补偿台</title>
+    <style>
+      /* design.css */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+          <rect width="42" height="42" rx="8" fill="#fe602e" />
+          <path
+            stroke="#151a1a"
+            stroke-width="3.5"
+            d="M6 17V25M12 11V31M18 6V36M24 14V28M30 11V31M36 17V25"
+          />
+        </svg>
+        PhaseParcel <em>单声道补偿台</em>
+      </div>
+      <nav>
+        <button id="about">原理</button><button id="example">载入示例</button
+        ><button id="open" class="black">导入立体声 ↑</button
+        ><input type="file" accept="audio/*,.wav,.flac,.m4a" id="file" hidden />
+      </nav>
+    </header>
+    <main>
+      <div class="ruler"></div>
+      <div class="top">
+        <div>
+          <small>01　/　MONO CHECK</small>
+          <h1>合成单声道，哪些声音消失了？</h1>
+        </div>
+        <div id="track"></div>
+      </div>
+      <div id="status" role="status">正在本机分析…</div>
+      <div id="dashboard" hidden>
+        <section class="console">
+          <div class="screen">
+            <div class="strip">
+              <div><i class="lamp"></i>STEREO POWER <i class="lamp orange"></i>单声道抵消</div>
+              <div id="clock">00:00.00</div>
+            </div>
+            <div class="plot">
+              <canvas id="spectrum" aria-label="时间频率图。点击跳转，橙色表示单声道抵消区域"></canvas>
+              <div id="cursor"></div>
+            </div>
+            <div class="strip foot"><span id="info"></span><span id="duration"></span></div>
+          </div>
+          <div class="transport">
+            <button id="play" class="accent">▶　播放</button
+            ><button id="rewind" aria-label="回到开头">|◀</button>
+            <div id="sources">
+              <button data-mode="stereo">原立体声</button><button data-mode="mid">普通单声道</button
+              ><button data-mode="after">补偿后</button><button data-mode="patch">单听补偿</button>
+            </div>
+            <label class="level"
+              >音量<input
+                id="volume"
+                aria-label="试听音量"
+                type="range"
+                min="0"
+                max="1"
+                step=".02"
+                value=".5"
+            /></label>
+          </div>
+        </section>
+        <div class="lower">
+          <section class="editor">
+            <div class="line">
+              <h2>抵消片段 <b id="count"></b></h2>
+              <div class="controls">
+                <label><input type="checkbox" id="loop" />循环选段</label
+                ><button id="toggle">全部取消</button>
+              </div>
+            </div>
+            <div id="head" class="row">
+              <span>补偿</span><span>时间 / s</span><span>频带 / Hz</span><span>原始 dB</span
+              ><span>补偿后</span>
+            </div>
+            <div id="regions"></div>
+            <p id="detail"></p>
+          </section>
+          <aside>
+            <section>
+              <div class="line">
+                <h2>检测设置</h2>
+                <small>02　/　GATE</small>
+              </div>
+              <div class="options">
+                <label
+                  >衰减至少<select id="threshold">
+                    <option>6</option>
+                    <option>9</option>
+                    <option selected>12</option>
+                    <option>18</option>
+                    <option>24</option>
+                  </select>
+                  dB</label
+                ><label
+                  >频带底限<select id="gate">
+                    <option>-44</option>
+                    <option selected>-56</option>
+                    <option>-68</option>
+                    <option>-80</option>
+                  </select>
+                  dBFS</label
+                >
+              </div>
+              <p>更改阈值会重新检测并选中全部片段。先试听，再保留需要的部分。</p>
+            </section>
+            <section>
+              <div class="line">
+                <h2>导出单声道</h2>
+                <small>48 kHz　/　16 BIT</small>
+              </div>
+              <div id="meter"></div>
+              <p id="gain"></p>
+              <div class="save">
+                <button id="mix" class="black">补偿后 WAV ↓</button><button id="stem">补偿轨 ↓</button
+                ><button id="dry">普通轨 ↓</button>
+              </div>
+              <button id="report">保存测量记录 ↓</button>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer><span>PhaseParcel　/　0.1.0</span><span>文件在本机解码　·　最长 60 秒</span></footer>
+    </main>
+    <dialog id="guide">
+      <button id="close">关闭</button><small>LISTENING NOTES</small>
+      <h2>怎样试听</h2>
+      <p>
+        切换普通单声道和补偿后版本，留意示例里变轻的高音旋律。点击列表中的时间可以定位并循环试听那一段，取消勾选可撤掉对应补偿。
+      </p>
+      <p>
+        左右声道的平均值形成普通单声道。若两边波形接近相反，合并时能量会明显下降。这里将每个时频格的单声道能量与原左右声道平均能量比较，只列出持续至少
+        5 帧、达到设定底限和损失阈值的相连区域，最多保留能量最高的 64 段。
+      </p>
+      <p>
+        每个区域加入部分左右差分信号，以原双声道平均能量的一半为目标。合成后重新测量波形，表格单位为相对输入平均功率的
+        dB。区域以外也可能出现少量变化。
+      </p>
+      <p>
+        这是一种单声道试听方案。空间效果、混响或有意做宽的声音也可能被检出。重建结果不等于原始分轨。三个导出文件使用同一增益，普通轨与补偿轨从起点对齐叠加即可得到合成结果，量化会产生微小差异。
+      </p>
+      <p>
+        音频由本机浏览器解码到 48 kHz。支持浏览器能解码的双声道文件，最大 64 MiB。记录 JSON
+        不含音频样本。试听音量不影响导出。
+      </p>
+    </dialog>
+    <script id="engine">
+      /* core.js */
+    </script>
+    <script>
+      /* demo.js */
+    </script>
+    <script>
+      /* app.js */
+    </script>
+  </body>
+</html>
